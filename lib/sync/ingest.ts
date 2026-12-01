@@ -1,4 +1,5 @@
 import "server-only";
+import { INSTITUTION_DOMAIN_RE } from "@/lib/queries/organizations";
 import { sql, type Tx } from "@/lib/db";
 import { isPersonalMailDomain } from "@/lib/constants";
 import type { ParsedMessage } from "@/lib/gmail/types";
@@ -135,6 +136,7 @@ export async function ingestMessages(
             select f.id, f.name, 'new', 'gmail',
                    (select o.id from organizations o
                      where f.domain is not null and f.domain = any (o.domains)
+                       and f.domain !~ ${INSTITUTION_DOMAIN_RE}
                      order by o.created_at, o.id limit 1)
               from fresh f
             returning id

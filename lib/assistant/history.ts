@@ -1,4 +1,5 @@
 import "server-only";
+import { INSTITUTION_DOMAIN_RE } from "@/lib/queries/organizations";
 import { z } from "zod";
 import { sql } from "@/lib/db";
 
@@ -75,6 +76,7 @@ export async function listHistory(params: URLSearchParams): Promise<{ count: num
         join message_participants mp on split_part(mp.email, '@', 2) = dom.domain
        where o.id = ${organizationId ?? null}::uuid
          and mp.email not in (select email from self_addresses)
+         and dom.domain !~ ${INSTITUTION_DOMAIN_RE}
     ),
     picked as (
       -- One row per email (a message stored in several mailboxes counts once).

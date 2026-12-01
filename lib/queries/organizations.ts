@@ -207,8 +207,9 @@ export async function linkContactsByDomain(id: string): Promise<number> {
  * 1. an organization without domains gets them from its website and from the
  *    work addresses of its contacts (free-mail domains never count);
  * 2. a contact without an organization joins the one organization whose
- *    domain its address uses (a domain shared by several organizations, say
- *    a university with two series, links no one).
+ *    domain its address uses (a domain shared by several organizations
+ *    links no one, and a university's or government's never does: see
+ *    INSTITUTION_DOMAIN_RE).
  * Only adds: never removes a domain or moves a contact that has an
  * organization. Safe to run again (the daily sync does).
  */
@@ -230,6 +231,7 @@ export async function linkOrganizations(): Promise<{ organizationsWithNewDomains
     with owners as (
       select d as domain, min(o.id::text)::uuid as organization_id
         from organizations o, unnest(o.domains) d
+       where d !~ ${INSTITUTION_DOMAIN_RE}
        group by d
       having count(distinct o.id) = 1
     ),
@@ -246,6 +248,18 @@ export async function linkOrganizations(): Promise<{ organizationsWithNewDomains
      where c.id = t.id and c.organization_id is null`;
   return { organizationsWithNewDomains, contactsLinked: linked.count };
 }
+
+/** More people than this on an email (sender included) and it is a mailing, not a conversation. */
+const MAX_CONVERSATION_PARTICIPANTS = 8;
+
+/**
+ * A whole university's or government's domain (iu.edu, potsdam.edu, ny.gov):
+ * thousands of people share it, so an address there says nothing about which
+ * office it belongs to. Students, faculty and other departments write from it
+ * too. Such domains never link a person to an organization; only the people
+ * on the card count.
+ */
+export const INSTITUTION_DOMAIN_RE = "\\.(edu|gov|mil)$|\\.(ac|edu|gob|gov|govt)\\.[a-z]{2}$";
 
 /**
  * Earlier emails that matter before writing to someone, newest first, from
@@ -264,26 +278,31 @@ export async function getRelatedHistory(
   const rows = await sql`
     with org as (select domains from organizations where id = ${organizationId}),
     ids as (
-      select mp.message_id, true as mine
+      select mp.message_id, true as mine, mp.role = 'from' as sent_by_them
         from contact_emails ce join message_participants mp on mp.email = ce.email
        where ce.contact_id = ${contactId}
       union all
-      select mp.message_id, false
+      select mp.message_id, false, mp.role = 'from'
         from contacts c join contact_emails ce on ce.contact_id = c.id join message_participants mp on mp.email = ce.email
        where c.organization_id = ${organizationId} and c.id is distinct from ${contactId}::uuid
       union all
-      select mp.message_id, false
+      select mp.message_id, false, mp.role = 'from'
         from org
         cross join lateral unnest(org.domains) as dom(domain)
         join message_participants mp on split_part(mp.email, '@', 2) = dom.domain
        where mp.email not in (select email from self_addresses)
+         and dom.domain !~ ${INSTITUTION_DOMAIN_RE}
     ),
-    found as (select message_id, bool_or(mine) as mine from ids group by message_id),
+    found as (select message_id, bool_or(mine) as mine, bool_or(sent_by_them) as sent_by_them from ids group by message_id),
     picked as (
       select distinct on (coalesce(m.rfc822_message_id, m.id::text)) m.id, f.mine
         from found f
         join messages m on m.id = f.message_id
        where not m.is_automated
+         -- A mass mailing where they are one address among many (a state agency
+         -- writing to 30 organizations) is not a conversation with them: only what
+         -- they sent, or a message among a few people, counts.
+         and (f.sent_by_them or (select count(*) from message_participants x where x.message_id = m.id) <= ${MAX_CONVERSATION_PARTICIPANTS})
        order by coalesce(m.rfc822_message_id, m.id::text), f.mine desc, (m.direction = 'inbound'), m.created_at, m.id
     )
     select ${messageColumns()}, p.mine

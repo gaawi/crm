@@ -1,4 +1,5 @@
 import "server-only";
+import { INSTITUTION_DOMAIN_RE } from "@/lib/queries/organizations";
 import { cardMissing, type CardField } from "@/lib/contacts/card";
 import { sql } from "@/lib/db";
 import { todayIn } from "@/lib/dates";
@@ -238,6 +239,7 @@ export async function buildAssistantContext(now: Date = new Date()): Promise<Ass
                     cross join lateral unnest(od.domains) as dom(domain)
                     join message_participants mp on split_part(mp.email, '@', 2) = dom.domain
                    where od.id = coalesce(c.organization_id, op.organization_id)
+                     and dom.domain !~ ${INSTITUTION_DOMAIN_RE}
                 ) p
                 join messages m on m.id = p.message_id
                where not m.is_automated

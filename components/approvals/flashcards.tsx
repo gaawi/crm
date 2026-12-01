@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Info, Mail, MessageSquareText, Pencil, Sparkles, Trash2, X } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Info, Link2, Mail, MessageSquareText, Pencil, Sparkles, Trash2, X } from "lucide-react";
 import { PostponeForm } from "@/components/assistant/review";
 import { VelaLoader } from "@/components/brand/vela-logo";
 import { celebrateSend, flourishOrigin } from "@/components/brand/send-flourish";
@@ -464,6 +464,7 @@ export function Flashcards({
                       )}
                     </span>
                     <span className="shrink-0 text-[11px] uppercase tracking-wide text-subtle">{PURPOSE[draft.purpose]}</span>
+                    <ShareLinkButton draftId={draft.id} />
                     <button
                       type="button"
                       onClick={(e) => {
@@ -853,5 +854,41 @@ function PanelButtons({ pending, onCancel, submit, disabled }: { pending: boolea
         {submit}
       </Button>
     </div>
+  );
+}
+
+/**
+ * The email's own address (/approvals/<id>), to send to someone or open on
+ * another device: the phone's share sheet when there is one, else copied.
+ */
+function ShareLinkButton({ draftId }: { draftId: string }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const url = `${window.location.origin}/approvals/${draftId}`;
+    try {
+      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+        await navigator.share({ url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Share sheet closed, or clipboard refused: nothing to do.
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        void share();
+      }}
+      title="Copy the link to this email"
+      className="-my-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-[12px] font-medium text-fg/80 active:opacity-70"
+    >
+      {copied ? <Check className="size-3.5" aria-hidden /> : <Link2 className="size-3.5" aria-hidden />}
+      {copied ? "Copied" : "Link"}
+    </button>
   );
 }
