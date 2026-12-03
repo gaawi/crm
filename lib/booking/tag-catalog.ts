@@ -44,6 +44,7 @@ export const TAG_CATALOG: TagInfo[] = [
   { tag: "priority-b", label: "Priority B", group: "ours", how: "manual", text: "Round 2 review (Nov 2026): good fit." },
   { tag: "priority-c", label: "Priority C", group: "ours", how: "manual", text: "Round 2 review (Nov 2026): small or long shot (no fee in the email)." },
   { tag: "existing-relationship", label: "Existing relationship", group: "ours", how: "manual", text: "We already know them: personal emails only, no mass first contact." },
+  { tag: "call-will-2026-12", label: "Will: call list (Dec 2026)", group: "ours", how: "manual", text: "High-fit presenters who never answered, for Will to call (5 to 6 hour trial, Dec 2026)." },
   { tag: "josefina-2025", label: "Josefina 2025", group: "ours", how: "manual", text: "On Josefina's 2025 booking sheet." },
 
   { tag: "rental-only", label: "Rental only", group: "notfit", how: "manual", text: "The hall doesn't present its own concerts: artists rent it." },
