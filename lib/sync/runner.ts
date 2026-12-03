@@ -1,5 +1,6 @@
 import "server-only";
 import { notifyNewSafely } from "@/lib/push/notify";
+import { runMailActionQueue } from "@/lib/mail/action-queue";
 import { sql } from "@/lib/db";
 import { runAutopilotIfDue } from "@/lib/ai/autopilot";
 import { runCampaigns, type RunCampaignsSummary } from "@/lib/campaigns/scheduler";
@@ -152,6 +153,14 @@ export async function runCron(options: { deadline: number; fetchImpl?: typeof fe
       syncTriggered,
       backfillTriggered,
     });
+  }
+
+  // Archive / mark-as-read decided while reviewing the inbox outside the app (mail_action_queue).
+  try {
+    const queued = await runMailActionQueue({ deadline: Math.min(options.deadline, Date.now() + 60_000) });
+    summary.errors.push(...queued.errors.slice(0, 3).map((e) => `mail queue: ${e}`));
+  } catch (error) {
+    summary.errors.push(`mail queue: ${describeSyncError(error)}`);
   }
 
   try {
